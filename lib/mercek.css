@@ -69,7 +69,6 @@
 .mrc-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mrc-acts .btn-o{padding:10px 16px;font-size:14px}
 .mrc-acts small{width:100%;color:var(--mute);font-size:13px;margin-top:4px}
-.mrc-book{justify-self:start;margin-top:4px}
 .mrc button:focus-visible{outline:2px solid var(--dawn);outline-offset:2px}
 
 @media (max-width:960px){
