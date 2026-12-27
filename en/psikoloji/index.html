@@ -32,8 +32,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400&family=Instrument+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../lib/lenis.css">
 <link rel="stylesheet" href="../../lib/psikoloji.css?v=2">
-<link rel="stylesheet" href="../../lib/mercek.css?v=2">
+<link rel="stylesheet" href="../../lib/mercek.css?v=3">
 <style>
+/* First visits: Chrome on Windows compiles a program for every new kind of drawing, up to a second each, and the page
+   stands still meanwhile. So no blur behind the card, no soft CSS shadow on the switch, and small canvases drawn by the CPU. */
 /* deep petrol 60 · pale foam 30 · dawn peach 10 */
 :root{--deep:#062a31;--petrol:#0c3a44;--foam:#e6f1ef;--mute:rgba(230,241,239,.6);--dawn:#f3c3a3;--gut:clamp(18px,3vw,44px)}
 *{box-sizing:border-box}html,body{margin:0}
@@ -51,22 +53,21 @@ header .c{color:var(--mute)}
 .logo i{font-style:normal;color:#5fdc3c}
 header .lang{margin-left:22px;color:var(--mute);transition:color .3s}header .lang:hover{color:var(--foam)}
 .lake{position:relative;height:100svh;min-height:640px;overflow:hidden;cursor:crosshair}
-.lake canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lake #water{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fallback{position:absolute;left:var(--gut);bottom:10vh;display:none}
-.waves{position:absolute;right:var(--gut);top:84px;width:280px;padding:16px 18px;border-radius:16px;background:rgba(6,42,49,.5);border:1px solid rgba(230,241,239,.14);backdrop-filter:blur(10px)}
+.waves{position:absolute;right:var(--gut);top:84px;width:280px;padding:16px 18px;border-radius:16px;background:rgba(6,42,49,.62);border:1px solid rgba(230,241,239,.14)}
 .waves .mono{color:var(--mute)}
 .waves b{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 2px;font-weight:400;font-size:24px;letter-spacing:-.02em}
 .waves b #hz{font-family:"Geist Mono";font-size:12px;color:var(--dawn)}
 .waves b #bn{font-size:24px;color:var(--foam)}
 .waves small{color:var(--mute);font-size:13px}
-.waves svg{display:block;width:100%;height:46px;margin-top:10px}
-.waves path{fill:none;stroke:var(--dawn);stroke-width:1.6}
+.waves canvas{display:block;width:100%;height:46px;margin-top:10px}
 .bands{display:flex;gap:6px;margin-top:10px}
 .bands span{flex:1;text-align:center;padding:5px 0;border-radius:6px;font-family:"Geist Mono";font-size:10.5px;color:var(--mute);background:rgba(230,241,239,.05)}
 .bands span.on{background:var(--dawn);color:var(--deep)}
 .hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);color:var(--mute);text-align:center}
 
-.below{padding:16vh var(--gut) 10vh;background:linear-gradient(var(--deep),#05222a)}
+.below{padding:16vh var(--gut) 10vh;background:#05222a}
 .below .st{display:grid;grid-template-columns:1fr 2fr;gap:40px;margin-bottom:16vh}
 .below .st p{margin:0;font-family:"Instrument Serif";font-size:clamp(32px,3.8vw,62px);line-height:1.1;letter-spacing:-.02em}
 .below .st p .wi{opacity:.15}
@@ -85,15 +86,17 @@ header .lang{margin-left:22px;color:var(--mute);transition:color .3s}header .lan
 .shore h2{margin:0;max-width:780px;font-weight:300;font-size:clamp(32px,3.4vw,56px);letter-spacing:-.045em;line-height:1.04}
 .shore a{white-space:nowrap;padding:14px 22px;border-radius:99px;background:var(--dawn);color:var(--deep);font-size:14px}
 /* smaller screens: the brainwave reading stays, compact, across the top of the lake */
-@media (max-width:960px){.waves{top:66px;right:var(--gut);width:196px;padding:9px 11px;border-radius:12px}.waves .mono{font-size:8.5px;letter-spacing:.1em}.waves b{margin:4px 0 0;font-size:15px}.waves b #bn{font-size:15px}.waves b #hz{font-size:9.5px}.waves small{font-size:10.5px}.waves svg{height:20px;margin-top:4px}.bands{gap:4px;margin-top:6px}.bands span{padding:2px 0;font-size:8.5px;border-radius:5px}.below .st{grid-template-columns:1fr}.stones{grid-template-columns:1fr 1fr}.shore{flex-direction:column;align-items:start}}
+@media (max-width:960px){.waves{top:66px;right:var(--gut);width:196px;padding:9px 11px;border-radius:12px}.waves .mono{font-size:8.5px;letter-spacing:.1em}.waves b{margin:4px 0 0;font-size:15px}.waves b #bn{font-size:15px}.waves b #hz{font-size:9.5px}.waves small{font-size:10.5px}.waves canvas{height:20px;margin-top:4px}.bands{gap:4px;margin-top:6px}.bands span{padding:2px 0;font-size:8.5px;border-radius:5px}.below .st{grid-template-columns:1fr}.stones{grid-template-columns:1fr 1fr}.shore{flex-direction:column;align-items:start}}
 @media (max-width:600px){header{background:linear-gradient(rgba(6,42,49,.96) 55%,rgba(6,42,49,0));padding:14px var(--gut) 24px}header .c{display:none}.stones{grid-template-columns:1fr}.stone{min-height:0;padding-top:40px}.hint{width:calc(100% - 2*var(--gut));bottom:16px;line-height:1.6}}
-/* only the switch itself shows: the toggle draws a scene around its pill, the crop keeps just the pill */
+/* the toggle is a pill on a transparent ground (its images are cut to shape), so nothing has to be cropped here */
 .side-switch{display:grid;justify-items:center;gap:12px;flex:none}
 .sw-hint{color:var(--mute);font-size:13px;letter-spacing:.1em;line-height:1.5;text-align:center;text-transform:uppercase}
-.tg-crop{--k:.85;position:relative;display:block;width:calc(206px*var(--k));height:calc(100px*var(--k));border-radius:999px;overflow:hidden;box-shadow:0 11px 28px rgba(0,0,0,.35)}
+.tg-crop{--k:.85;position:relative;display:block;width:calc(206px*var(--k));height:calc(100px*var(--k));border-radius:999px}
+/* the switch's soft shadow, as an image */
+.side-switch{position:relative}.side-switch::before{content:"";position:absolute;left:50%;top:0;width:255px;height:165px;margin:-40px 0 0 -127.5px;background:url(../../lib/toggles/switch-shadow.png) center/100% 100%;pointer-events:none}
 .tg-crop:focus-within{outline:2px solid currentColor;outline-offset:4px}
-.tg-crop > *{outline:none;cursor:pointer;position:absolute;left:calc(-22px*var(--k));top:calc(-27px*var(--k));width:calc(250px*var(--k));height:calc(153px*var(--k))}
-@media (max-width:600px){.tg-crop{--k:.75}.sw-hint{font-size:12px;letter-spacing:.08em}}
+.tg-crop > *{outline:none;position:absolute;left:calc(-22px*var(--k));top:calc(-27px*var(--k));width:calc(250px*var(--k));height:calc(153px*var(--k))}
+@media (max-width:600px){.tg-crop{--k:.75}.side-switch::before{transform:translateY(-5px) scale(.9)}.sw-hint{font-size:12px;letter-spacing:.08em}}
 .telif{margin:0;padding:0 var(--gut) 30px;background:#05222a;font:7.5px/1.4 "Geist Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
 </style>
 </head>
@@ -104,7 +107,7 @@ header .lang{margin-left:22px;color:var(--mute);transition:color .3s}header .lan
     <h1 class="sr">When the mind settles, the bottom shows.</h1>
     <canvas id="water" aria-hidden="true"></canvas>
     <div class="fallback" id="fb"><h1 style="font-weight:300;font-size:64px;margin:0">When the mind settles, <em>the bottom shows.</em></h1></div>
-    <aside class="waves" aria-live="polite"><span class="mono">Brainwave · estimate</span><b><span id="bn">Alpha</span><span id="hz">8–12 Hz</span></b><small id="bd">Calm and relaxed</small><svg viewBox="0 0 240 46" preserveAspectRatio="none"><path id="wp"/></svg><div class="bands"><span id="bb">Beta</span><span id="ba" class="on">Alpha</span><span id="bt">Theta</span></div></aside>
+    <aside class="waves" aria-live="polite"><span class="mono">Brainwave · estimate</span><b><span id="bn">Alpha</span><span id="hz">8–12 Hz</span></b><small id="bd">Calm and relaxed</small><canvas id="wp" width="480" height="92" aria-hidden="true"></canvas><div class="bands"><span id="bb">Beta</span><span id="ba" class="on">Alpha</span><span id="bt">Theta</span></div></aside>
     <p class="hint mono" id="hint" data-touch="Touch the water · then wait: let the lake settle">Touch the water with the cursor · then wait: let the lake settle</p>
   </section>
   <section class="below">
@@ -200,7 +203,7 @@ else (async function () {
   tH = mkTex(); tT = mkTex(); const tS = mkTex(), tL = mkTex();
   await document.fonts.load('300 80px Geist'); await document.fonts.load('11px "Geist Mono"');
   function drawText() { // the floor writing: white type, and the second line in dawn (red channel low marks it)
-    textCv = document.createElement('canvas'); textCv.width = W; textCv.height = H; const t = textCv.getContext('2d');
+    textCv = document.createElement('canvas'); textCv.width = W; textCv.height = H; const t = textCv.getContext('2d', { willReadFrequently: true });
     const label = 'PSYCHOLOGY · 01', l1 = 'When the mind settles,', l2 = 'the bottom shows.', lines = ['Therapy is partly this: not fighting the waves, but waiting;', 'when the water settles, we look at the bottom together.'];
     if (W < 600) {   // phones: label, title and note stack above the hint; the note wraps to the width
       const gut = 22, lh = 22, wrap = []; t.font = '300 100px Geist'; const fz = Math.min(W * .12, 50, (W - 2 * gut) / (Math.max(t.measureText(l1).width, t.measureText(l2).width) / 100)); t.font = '15px Geist';
@@ -264,7 +267,7 @@ else (async function () {
     c.restore();
   }
   function layStones() {
-    const k = Math.min(2, devicePixelRatio || 1), sc = document.createElement('canvas'); sc.width = W * k; sc.height = H * k; const c = sc.getContext('2d'), phone = W < 600; c.scale(k, k);
+    const k = Math.min(2, devicePixelRatio || 1), sc = document.createElement('canvas'); sc.width = W * k; sc.height = H * k; const c = sc.getContext('2d', { willReadFrequently: true }), phone = W < 600; c.scale(k, k);
     const n = 2 + Math.floor(Math.random() * 2), placed = [], box = phone ? [.14, .86, .3, .55] : [.1, .9, .2, .6];
     for (let tries = 0; placed.length < n && tries < 200; tries++) {
       const rx = (phone ? 20 : 30) + Math.random() * (phone ? 16 : 30), x = W * (box[0] + Math.random() * (box[1] - box[0])), y = H * (box[2] + Math.random() * (box[3] - box[2]));
@@ -272,7 +275,7 @@ else (async function () {
       if (placed.some(p => Math.hypot(p.x - x, p.y - y) < (p.rx + rx) * 1.6)) continue;
       placed.push({ x, y, rx, ry: rx * (.45 + Math.random() * .2), a: Math.random() * Math.PI, tone: TONES[Math.floor(Math.random() * TONES.length)], ph: [0, 1, 2].map(() => Math.random() * Math.PI * 2) }); }
     // the light pools first: soft patches centred on where each stone will lie
-    const lc = document.createElement('canvas'); lc.width = W; lc.height = H; const l = lc.getContext('2d');
+    const lc = document.createElement('canvas'); lc.width = W; lc.height = H; const l = lc.getContext('2d', { willReadFrequently: true });
     for (const p of placed) { const R = p.rx * 3, gr = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
       gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,255,255,.6)'); gr.addColorStop(.7, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       l.fillStyle = gr; l.fillRect(p.x - R * 1.2, p.y - R * 1.2, R * 2.4, R * 2.4); }
@@ -284,7 +287,9 @@ else (async function () {
     GH = Math.round(GW * H / W); cur = new Float32Array(GW * GH); prev = new Float32Array(GW * GH); buf = new Uint8Array(GW * GH * 4);
     gl.uniform2f(U('tx'), 1 / GW, 1 / GH); gl.uniform1f(U('asp'), W / H); drawText(); }
   size(); addEventListener('resize', size);
-  gl.uniform1i(U('H'), 0); gl.uniform1i(U('T'), 1); gl.uniform1i(U('S'), 2); gl.uniform1i(U('L'), 3); layStones();
+  gl.uniform1i(U('H'), 0); gl.uniform1i(U('T'), 1); gl.uniform1i(U('S'), 2); gl.uniform1i(U('L'), 3);
+  // no stones yet: they are drawn when theta first comes, so until then their two textures are a single clear pixel
+  for (const [u, t] of [[gl.TEXTURE2, tS], [gl.TEXTURE3, tL]]) { gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
   const drop = (x, y, r, a) => { const gx = Math.floor(x / W * GW), gy = Math.floor(y / H * GH); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = gx + i, Y = gy + j; if (X < 1 || Y < 1 || X >= GW - 1 || Y >= GH - 1) continue; const d = Math.hypot(i, j); if (d <= r) cur[Y * GW + X] += a * (1 - d / r); } };
   let lx = -1, ly = -1;
   if (!RM) lake.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = lake.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const v = lx < 0 ? 0 : Math.hypot(x - lx, y - ly); if (v > 1) { drop(x, y, 2, Math.min(1.4, v * .05)); ST.calm = 0; } lx = x; ly = y; });
@@ -346,13 +351,14 @@ else (async function () {
 /* the brainwave reading: busy water reads as beta, a calm lake as alpha, a long stillness as theta */
 const BANDS = { beta: ['Beta', '13–30 Hz', 'Alert, choppy', 'bb', 20], alfa: ['Alpha', '8–12 Hz', 'Calm and relaxed', 'ba', 10], teta: ['Theta', '4–8 Hz', 'A deep, drifting stillness', 'bt', 5] };
 let band = 'alfa';
+const wc = document.getElementById('wp').getContext('2d', { willReadFrequently: true }); wc.scale(2, 2); wc.strokeStyle = '#f3c3a3'; wc.lineWidth = 1.6;
 function waves(t) {
   const b = ST.turb > .3 ? 'beta' : ST.calm > 7 ? 'teta' : 'alfa';
   if (b !== band) { band = b; const [n, hz, d, id] = BANDS[b]; document.getElementById('bn').textContent = n; document.getElementById('hz').textContent = hz; document.getElementById('bd').textContent = d;
     ['bb', 'ba', 'bt'].forEach(x => document.getElementById(x).classList.toggle('on', x === id)); if (!RM) gsap.fromTo('.waves b', { opacity: .3 }, { opacity: 1, duration: .5 }); }
-  const f = BANDS[band][4], amp = band === 'beta' ? 9 : band === 'alfa' ? 14 : 18; let d = 'M0 23';
-  for (let x = 0; x <= 240; x += 3) d += ` L${x} ${23 + Math.sin(x * f * .012 + t * f * .6) * amp * (.7 + .3 * Math.sin(x * .03 + t))}`;
-  document.getElementById('wp').setAttribute('d', d);
+  const f = BANDS[band][4], amp = band === 'beta' ? 9 : band === 'alfa' ? 14 : 18; wc.clearRect(0, 0, 240, 46); wc.beginPath();
+  for (let x = 0; x <= 240; x += 3) wc.lineTo(x, 23 + Math.sin(x * f * .012 + t * f * .6) * amp * (.7 + .3 * Math.sin(x * .03 + t)));
+  wc.stroke();
 }
 if (!RM) {
   gsap.from('.waves, .hint, header', { opacity: 0, y: 10, duration: 1.2, stagger: .1, ease: 'expo.out', delay: arrived ? .8 : .4 });
@@ -364,8 +370,8 @@ document.querySelectorAll('.stone').forEach(s => s.addEventListener('pointerente
 const q = new URLSearchParams(location.search); if (q.has('storm')) setInterval(() => window.__drop && window.__drop(innerWidth * Math.random(), innerHeight * Math.random() * .9, 3, 3), 120);
 </script>
 <script src="../../lib/mercek-en.js?v=2"></script>
-<script src="../../lib/mercek.js?v=2"></script>
-<script type="module" src="../../lib/toggles/tide.js"></script>
+<script src="../../lib/mercek.js?v=3"></script>
+<script type="module" src="../../lib/toggles/tide.js?v=2"></script>
 <script src="../../lib/toggles/switch.js"></script>
 </body>
 </html>
