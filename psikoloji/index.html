@@ -144,6 +144,7 @@ header .lang{margin-left:22px;color:var(--mute);transition:color .3s}header .lan
 <script src="../lib/ScrollTrigger.min.js"></script>
 <script src="../lib/lenis.min.js"></script>
 <script src="../lib/smooth.js"></script>
+<script src="../lib/water.js"></script>
 <script src="../lib/sub.js"></script>
 <script>
 const arrived = sub.arrive();
@@ -153,9 +154,11 @@ const lake = document.getElementById('lake'), cv = document.getElementById('wate
 // reduced motion: the lake starts still (the title readable at once), nothing stirs it but a click, the light is held
 const RM = window.reduceMotion;
 const ST = { turb: RM ? 0 : 1, calm: 0, energy: 0 };
+// 2D canvases are drawn by the CPU on Windows only, where Chrome would stop to compile programs for them; phones are faster with the GPU
+const CPU = { willReadFrequently: /Windows/.test(navigator.userAgent) };
 if (!gl) { document.getElementById('fb').style.display = 'block'; }
 else (async function () {
-  let W, H, GW = 240, GH, cur, prev, buf, tH, tT, textCv;
+  let W, H, GW = 240, GH, water, tH, tT, textCv;
   const vs = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
   const fs = `precision highp float; varying vec2 uv; uniform sampler2D H, T, S, L; uniform vec2 tx; uniform float turb, time, asp, stones, light;
     float h(vec2 q){return texture2D(H,q).r-.5;}
@@ -203,7 +206,7 @@ else (async function () {
   tH = mkTex(); tT = mkTex(); const tS = mkTex(), tL = mkTex();
   await document.fonts.load('300 80px Geist'); await document.fonts.load('11px "Geist Mono"');
   function drawText() { // the floor writing: white type, and the second line in dawn (red channel low marks it)
-    textCv = document.createElement('canvas'); textCv.width = W; textCv.height = H; const t = textCv.getContext('2d', { willReadFrequently: true });
+    textCv = document.createElement('canvas'); textCv.width = W; textCv.height = H; const t = textCv.getContext('2d', CPU);
     const label = 'PSİKOLOJİ · 01', l1 = 'Zihin durulunca', l2 = 'dibi görünür.', lines = ['Terapi biraz da budur: dalgaları durdurmaya çalışmadan', 'beklemek; su durulunca, dipte ne olduğunu birlikte görmek.'];
     if (W < 600) {   // phones: label, title and note stack above the hint; the note wraps to the width
       const gut = 22, lh = 22, wrap = []; t.font = '300 100px Geist'; const fz = Math.min(W * .12, 50, (W - 2 * gut) / (Math.max(t.measureText(l1).width, t.measureText(l2).width) / 100)); t.font = '15px Geist';
@@ -267,7 +270,7 @@ else (async function () {
     c.restore();
   }
   function layStones() {
-    const k = Math.min(2, devicePixelRatio || 1), sc = document.createElement('canvas'); sc.width = W * k; sc.height = H * k; const c = sc.getContext('2d', { willReadFrequently: true }), phone = W < 600; c.scale(k, k);
+    const k = Math.min(2, devicePixelRatio || 1), sc = document.createElement('canvas'); sc.width = W * k; sc.height = H * k; const c = sc.getContext('2d', CPU), phone = W < 600; c.scale(k, k);
     const n = 2 + Math.floor(Math.random() * 2), placed = [], box = phone ? [.14, .86, .3, .55] : [.1, .9, .2, .6];
     for (let tries = 0; placed.length < n && tries < 200; tries++) {
       const rx = (phone ? 20 : 30) + Math.random() * (phone ? 16 : 30), x = W * (box[0] + Math.random() * (box[1] - box[0])), y = H * (box[2] + Math.random() * (box[3] - box[2]));
@@ -275,7 +278,7 @@ else (async function () {
       if (placed.some(p => Math.hypot(p.x - x, p.y - y) < (p.rx + rx) * 1.6)) continue;
       placed.push({ x, y, rx, ry: rx * (.45 + Math.random() * .2), a: Math.random() * Math.PI, tone: TONES[Math.floor(Math.random() * TONES.length)], ph: [0, 1, 2].map(() => Math.random() * Math.PI * 2) }); }
     // the light pools first: soft patches centred on where each stone will lie
-    const lc = document.createElement('canvas'); lc.width = W; lc.height = H; const l = lc.getContext('2d', { willReadFrequently: true });
+    const lc = document.createElement('canvas'); lc.width = W; lc.height = H; const l = lc.getContext('2d', CPU);
     for (const p of placed) { const R = p.rx * 3, gr = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
       gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,255,255,.6)'); gr.addColorStop(.7, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       l.fillStyle = gr; l.fillRect(p.x - R * 1.2, p.y - R * 1.2, R * 2.4, R * 2.4); }
@@ -283,14 +286,16 @@ else (async function () {
     for (const p of placed) drawStone(c, p);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tS); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc); gl.activeTexture(gl.TEXTURE1);
   }
-  function size() { const d = Math.min(devicePixelRatio || 1, 1.5); W = lake.clientWidth || innerWidth || 1; H = lake.clientHeight || innerHeight || 1; cv.width = W * d; cv.height = H * d; gl.viewport(0, 0, cv.width, cv.height);
-    GH = Math.round(GW * H / W); cur = new Float32Array(GW * GH); prev = new Float32Array(GW * GH); buf = new Uint8Array(GW * GH * 4);
+  function size() { const d = Math.min(devicePixelRatio || 1, 1.5), nw = lake.clientWidth || innerWidth || 1, nh = lake.clientHeight || innerHeight || 1;
+    if (water && nw === W && nh === H && cv.width === Math.floor(W * d)) return;   // a phone's address bar sliding away also counts as a resize: the lake is the same size, so its waves go on
+    W = nw; H = nh; cv.width = W * d; cv.height = H * d; gl.viewport(0, 0, cv.width, cv.height);
+    GH = Math.round(GW * H / W); water = WATER(GW, GH);
     gl.uniform2f(U('tx'), 1 / GW, 1 / GH); gl.uniform1f(U('asp'), W / H); drawText(); }
   size(); addEventListener('resize', size);
   gl.uniform1i(U('H'), 0); gl.uniform1i(U('T'), 1); gl.uniform1i(U('S'), 2); gl.uniform1i(U('L'), 3);
   // no stones yet: they are drawn when theta first comes, so until then their two textures are a single clear pixel
   for (const [u, t] of [[gl.TEXTURE2, tS], [gl.TEXTURE3, tL]]) { gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
-  const drop = (x, y, r, a) => { const gx = Math.floor(x / W * GW), gy = Math.floor(y / H * GH); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = gx + i, Y = gy + j; if (X < 1 || Y < 1 || X >= GW - 1 || Y >= GH - 1) continue; const d = Math.hypot(i, j); if (d <= r) cur[Y * GW + X] += a * (1 - d / r); } };
+  const drop = (x, y, r, a) => { const cur = water.cur, gx = Math.floor(x / W * GW), gy = Math.floor(y / H * GH); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = gx + i, Y = gy + j; if (X < 1 || Y < 1 || X >= GW - 1 || Y >= GH - 1) continue; const d = Math.hypot(i, j); if (d <= r) cur[Y * GW + X] += a * (1 - d / r); } };
   let lx = -1, ly = -1;
   if (!RM) lake.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = lake.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const v = lx < 0 ? 0 : Math.hypot(x - lx, y - ly); if (v > 1) { drop(x, y, 2, Math.min(1.4, v * .05)); ST.calm = 0; } lx = x; ly = y; });
   // a finger stirs the water as it moves, even while it is scrolling the page (touch events keep coming then)
@@ -327,12 +332,12 @@ else (async function () {
     return [ease(sun.stone), ease(sun.light)];
   }
   function frame(now) {
-    raf = 0; const dt = Math.min(.1, (now - last) / 1000); last = now; ST.calm += dt;
-    for (let s = 0; s < 2; s++) { for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) { const i = y * GW + x; prev[i] = ((cur[i - 1] + cur[i + 1] + cur[i - GW] + cur[i + GW]) * .5 - prev[i]) * .985; } [cur, prev] = [prev, cur]; }
-    let E = 0; for (let i = 0; i < cur.length; i += 3) E += Math.abs(cur[i]); E /= cur.length / 3;
-    ST.turb += (Math.min(1, E * 9) - ST.turb) * .06;
-    for (let i = 0; i < cur.length; i++) { const v = Math.max(0, Math.min(255, 128 + cur[i] * 70)); buf[i * 4] = v; buf[i * 4 + 3] = 255; }
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tH); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GW, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    raf = 0; const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; ST.calm += dt;
+    // The waves travel at one speed on every device: two steps a frame at 60 frames a second, and more steps when the
+    // frames come slower (a phone saving its battery draws 30), so the water never moves in slow motion.
+    water.step(Math.max(2, Math.min(8, Math.round(dt * 120))));
+    const E = water.paint(); ST.turb += (Math.min(1, E * 9) - ST.turb) * (1 - Math.pow(.94, Math.max(1, dt * 60)));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tH); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, GW, GH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, water.px);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tT);
     gl.uniform1f(U('turb'), ST.turb); { const [sv, lv] = stones(dt); gl.uniform1f(U('stones'), sv); gl.uniform1f(U('light'), lv); } gl.uniform1f(U('time'), RM ? 0 : now / 1000); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     waves(RM ? 0 : now / 1000);
@@ -351,7 +356,7 @@ else (async function () {
 /* the brainwave reading: busy water reads as beta, a calm lake as alpha, a long stillness as theta */
 const BANDS = { beta: ['Beta', '13–30 Hz', 'Uyanık, dalgalı', 'bb', 20], alfa: ['Alfa', '8–12 Hz', 'Sakin ve rahat', 'ba', 10], teta: ['Teta', '4–8 Hz', 'Derin, dalgın bir dinginlik', 'bt', 5] };
 let band = 'alfa';
-const wc = document.getElementById('wp').getContext('2d', { willReadFrequently: true }); wc.scale(2, 2); wc.strokeStyle = '#f3c3a3'; wc.lineWidth = 1.6;
+const wc = document.getElementById('wp').getContext('2d', CPU); wc.scale(2, 2); wc.strokeStyle = '#f3c3a3'; wc.lineWidth = 1.6;
 function waves(t) {
   const b = ST.turb > .3 ? 'beta' : ST.calm > 7 ? 'teta' : 'alfa';
   if (b !== band) { band = b; const [n, hz, d, id] = BANDS[b]; document.getElementById('bn').textContent = n; document.getElementById('hz').textContent = hz; document.getElementById('bd').textContent = d;
@@ -370,8 +375,8 @@ document.querySelectorAll('.stone').forEach(s => s.addEventListener('pointerente
 const q = new URLSearchParams(location.search); if (q.has('storm')) setInterval(() => window.__drop && window.__drop(innerWidth * Math.random(), innerHeight * Math.random() * .9, 3, 3), 120);
 </script>
 <script src="../lib/mercek-tr.js?v=2"></script>
-<script src="../lib/mercek.js?v=3"></script>
-<script type="module" src="../lib/toggles/tide.js?v=2"></script>
+<script src="../lib/mercek.js?v=4"></script>
+<script type="module" src="../lib/toggles/tide.js?v=3"></script>
 <script src="../lib/toggles/switch.js"></script>
 </body>
 </html>
