@@ -197,8 +197,13 @@ else (async function () {
       col*=1.-.25*smoothstep(.4,1.2,length(q-.5));
       gl_FragColor=vec4(col,1.);
     }`;
-  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
-  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  // the browser compiles this in the background; asking about it too early would hold the whole page still until it is done
+  const par = gl.getExtension('KHR_parallel_shader_compile');
+  if (par) for (let i = 0; i < 400 && !gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR); i++) await new Promise(r => setTimeout(r, 12));
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(pr));
+  gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(0);
   const U = n => gl.getUniformLocation(pr, n);
@@ -228,14 +233,14 @@ else (async function () {
   /* a few smooth river stones, laid out afresh each time they surface, in the open water away from the words */
   const TONES = [[118, 116, 110], [146, 130, 108], [72, 74, 76], [98, 106, 94], [128, 118, 104]];
   // one river stone: worn uneven outline, contact shadow, mineral grain, maybe a vein, darker toward the rim,
-  // and a soft wet sheen where the light comes from
-  function drawStone(c, p) {
+  // and a soft wet sheen where the light comes from. Drawn in small pieces: each yield is a place to stop for this frame
+  function* drawStone(c, p) {
     const [r, g, b] = p.tone, R = p.rx, rnd = Math.random, path = new Path2D();
     for (let i = 0; i <= 48; i++) { const t = i / 48 * Math.PI * 2, rr = R * (1 + .07 * Math.sin(2 * t + p.ph[0]) + .04 * Math.sin(3 * t + p.ph[1]) + .025 * Math.sin(5 * t + p.ph[2]));
       i ? path.lineTo(Math.cos(t) * rr, Math.sin(t) * rr) : path.moveTo(rr, 0); }
     path.closePath();
     c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.scale(1, p.ry / p.rx);
-    c.save(); c.shadowColor = 'rgba(0,10,12,.5)'; c.shadowBlur = R * .8; c.shadowOffsetY = R * .16; c.fillStyle = 'rgb(20,30,32)'; c.fill(path); c.restore();
+    c.save(); c.shadowColor = 'rgba(0,10,12,.5)'; c.shadowBlur = R * .8; c.shadowOffsetY = R * .16; c.fillStyle = 'rgb(20,30,32)'; c.fill(path); c.restore(); yield;
     c.clip(path);
     const body = c.createRadialGradient(-R * .3, -R * .4, R * .05, 0, 0, R * 1.1);
     body.addColorStop(0, `rgb(${r + 30},${g + 30},${b + 28})`); body.addColorStop(.6, `rgb(${r},${g},${b})`); body.addColorStop(1, `rgb(${r - 30},${g - 30},${b - 28})`);
@@ -243,10 +248,13 @@ else (async function () {
     // grain: many tiny light and dark mineral flecks, a few bigger ones
     const flecks = Math.round(R * R * 1.1);
     for (let i = 0; i < flecks; i++) { const x = (rnd() * 2 - 1) * R, y = (rnd() * 2 - 1) * R, sz = rnd() < .92 ? .4 + rnd() * .9 : 1.4 + rnd() * 1.6, light = rnd() < .45;
-      c.fillStyle = light ? `rgba(255,250,240,${.05 + rnd() * .12})` : `rgba(10,10,8,${.06 + rnd() * .16})`; c.beginPath(); c.arc(x, y, sz / 2, 0, 7); c.fill(); }
+      c.fillStyle = light ? 'rgb(255,250,240)' : 'rgb(10,10,8)'; c.globalAlpha = light ? .05 + rnd() * .12 : .06 + rnd() * .16;
+      if (sz < 1.3) { const q = sz * .886; c.fillRect(x - q / 2, y - q / 2, q, q); } else { c.beginPath(); c.arc(x, y, sz / 2, 0, 7); c.fill(); }   // at this size a square of the same area looks the same
+      if (i % 40 === 39) yield; }
+    c.globalAlpha = 1;
     // a soft mottling so the colour is never flat
     for (let i = 0; i < 6; i++) { const mx = (rnd() * 2 - 1) * R * .7, my = (rnd() * 2 - 1) * R * .7, mr = R * (.3 + rnd() * .4), m = c.createRadialGradient(mx, my, 0, mx, my, mr);
-      m.addColorStop(0, rnd() < .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.08)'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = m; c.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4); }
+      m.addColorStop(0, rnd() < .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.08)'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = m; c.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4); yield; }
     // sometimes a pale quartz vein across the stone
     if (rnd() < .55) { c.strokeStyle = `rgba(235,232,220,${.22 + rnd() * .18})`; c.lineWidth = R * (.025 + rnd() * .03); c.lineCap = 'round';
       const y0 = (rnd() - .5) * R; c.beginPath(); c.moveTo(-R * 1.1, y0); c.bezierCurveTo(-R * .3, y0 + (rnd() - .5) * R * .8, R * .3, y0 + (rnd() - .5) * R * .8, R * 1.1, y0 + (rnd() - .5) * R * .6); c.stroke(); }
@@ -261,6 +269,7 @@ else (async function () {
       if (rnd() < .5) { const [bx, by] = pts[Math.floor(steps / 2)], ba = ang + (rnd() < .5 ? 1 : -1) * (.6 + rnd() * .5), bl = len * .35;
         c.strokeStyle = 'rgba(10,8,6,.7)'; c.lineWidth = R * .018; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(ba) * bl * .5, by + Math.sin(ba) * bl * .5); c.lineTo(bx + Math.cos(ba + .3) * bl, by + Math.sin(ba + .3) * bl); c.stroke(); }
     }
+    yield;
     // darker toward the rim, more on the shadow side
     const rim = c.createRadialGradient(-R * .12, -R * .2, R * .5, 0, 0, R * 1.08);
     rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(1, 'rgba(0,8,10,.5)'); c.fillStyle = rim; c.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
@@ -269,8 +278,19 @@ else (async function () {
     hl.addColorStop(0, 'rgba(255,252,240,.07)'); hl.addColorStop(1, 'rgba(255,252,240,0)'); c.fillStyle = hl; c.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
     c.restore();
   }
-  function layStones() {
-    const k = Math.min(2, devicePixelRatio || 1), sc = document.createElement('canvas'); sc.width = W * k; sc.height = H * k; const c = sc.getContext('2d', CPU), phone = W < 600; c.scale(k, k);
+  // The next stones are made while none are showing, a millisecond or two each frame. In one go they held the water still
+  // for a moment just as they surfaced. Only the band of the floor where stones can lie is drawn and sent.
+  let bed = null;
+  function stoneBed() {     // the two textures, empty, at the size of the lake
+    const k = Math.min(2, devicePixelRatio || 1), phone = W < 600, m = phone ? 95 : 160, w = Math.round(W * k), h = Math.round(H * k);
+    const y0 = Math.max(0, Math.floor(H * (phone ? .3 : .2) - m)), y1 = Math.min(H, Math.ceil(H * (phone ? .55 : .6) + m)), top = Math.round(y0 * k), sc = document.createElement('canvas'), lc = document.createElement('canvas');
+    sc.width = w; sc.height = Math.min(h, Math.round(y1 * k)) - top; lc.width = Math.ceil(W / 4); lc.height = Math.ceil(H / 4);
+    bed = { k, top, sc, lc, c: sc.getContext('2d', { willReadFrequently: true }), l: lc.getContext('2d', { willReadFrequently: true }) };
+    for (const [u, t, tw, th] of [[gl.TEXTURE2, tS, w, h], [gl.TEXTURE3, tL, lc.width, lc.height]]) { gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
+    sun.light = sun.stone = 0; sun.laid = sun.seen = false; sun.job = null;
+  }
+  function* layStones() {
+    const { k, top, sc, lc, c, l } = bed, phone = W < 600; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, sc.width, sc.height); c.setTransform(k, 0, 0, k, 0, -top); yield;
     const n = 2 + Math.floor(Math.random() * 2), placed = [], box = phone ? [.14, .86, .3, .55] : [.1, .9, .2, .6];
     for (let tries = 0; placed.length < n && tries < 200; tries++) {
       const rx = (phone ? 20 : 30) + Math.random() * (phone ? 16 : 30), x = W * (box[0] + Math.random() * (box[1] - box[0])), y = H * (box[2] + Math.random() * (box[3] - box[2]));
@@ -278,23 +298,25 @@ else (async function () {
       if (placed.some(p => Math.hypot(p.x - x, p.y - y) < (p.rx + rx) * 1.6)) continue;
       placed.push({ x, y, rx, ry: rx * (.45 + Math.random() * .2), a: Math.random() * Math.PI, tone: TONES[Math.floor(Math.random() * TONES.length)], ph: [0, 1, 2].map(() => Math.random() * Math.PI * 2) }); }
     // the light pools first: soft patches centred on where each stone will lie
-    const lc = document.createElement('canvas'); lc.width = W; lc.height = H; const l = lc.getContext('2d', CPU);
+    l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, lc.width, lc.height); l.setTransform(lc.width / W, 0, 0, lc.height / H, 0, 0);   // so soft that a quarter of the size is plenty
     for (const p of placed) { const R = p.rx * 3, gr = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
       gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,255,255,.6)'); gr.addColorStop(.7, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       l.fillStyle = gr; l.fillRect(p.x - R * 1.2, p.y - R * 1.2, R * 2.4, R * 2.4); }
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tL); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lc);
-    for (const p of placed) drawStone(c, p);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tS); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc); gl.activeTexture(gl.TEXTURE1);
+    yield;
+    gl.activeTexture(gl.TEXTURE3); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, l.getImageData(0, 0, lc.width, lc.height)); yield;
+    for (const p of placed) yield* drawStone(c, p);
+    for (let y = 0; y < sc.height; y += 48) { const strip = c.getImageData(0, y, sc.width, Math.min(48, sc.height - y)); gl.activeTexture(gl.TEXTURE2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top + y, gl.RGBA, gl.UNSIGNED_BYTE, strip); yield; }
   }
+  // in theta the sun reaches the floor first, then the stones surface in its light and stay while theta lasts.
+  // When the reading changes, the stones go first and the light follows; a stir of the water speeds both up.
+  const sun = { light: 0, stone: 0, laid: false, seen: false, job: null };
   function size() { const d = Math.min(devicePixelRatio || 1, 1.5), nw = lake.clientWidth || innerWidth || 1, nh = lake.clientHeight || innerHeight || 1;
     if (water && nw === W && nh === H && cv.width === Math.floor(W * d)) return;   // a phone's address bar sliding away also counts as a resize: the lake is the same size, so its waves go on
     W = nw; H = nh; cv.width = W * d; cv.height = H * d; gl.viewport(0, 0, cv.width, cv.height);
     GH = Math.round(GW * H / W); water = WATER(GW, GH);
-    gl.uniform2f(U('tx'), 1 / GW, 1 / GH); gl.uniform1f(U('asp'), W / H); drawText(); }
+    gl.uniform2f(U('tx'), 1 / GW, 1 / GH); gl.uniform1f(U('asp'), W / H); drawText(); stoneBed(); }
   size(); addEventListener('resize', size);
   gl.uniform1i(U('H'), 0); gl.uniform1i(U('T'), 1); gl.uniform1i(U('S'), 2); gl.uniform1i(U('L'), 3);
-  // no stones yet: they are drawn when theta first comes, so until then their two textures are a single clear pixel
-  for (const [u, t] of [[gl.TEXTURE2, tS], [gl.TEXTURE3, tL]]) { gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
   const drop = (x, y, r, a) => { const cur = water.cur, gx = Math.floor(x / W * GW), gy = Math.floor(y / H * GH); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = gx + i, Y = gy + j; if (X < 1 || Y < 1 || X >= GW - 1 || Y >= GH - 1) continue; const d = Math.hypot(i, j); if (d <= r) cur[Y * GW + X] += a * (1 - d / r); } };
   let lx = -1, ly = -1;
   if (!RM) lake.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = lake.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const v = lx < 0 ? 0 : Math.hypot(x - lx, y - ly); if (v > 1) { drop(x, y, 2, Math.min(1.4, v * .05)); ST.calm = 0; } lx = x; ly = y; });
@@ -314,20 +336,21 @@ else (async function () {
   let last = performance.now(), raf = 0, seen = true;
   function run() { if (!raf && seen) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run(); }).observe(lake);
-  // in theta the sun reaches the floor first, then the stones surface in its light and stay while theta lasts.
-  // When the reading changes, the stones go first and the light follows; a stir of the water speeds both up.
-  const sun = { light: 0, stone: 0, laid: false };
   function stones(dt) {
     const th = band === 'teta', ease = v => v * v * (3 - 2 * v), step = (v, to, rate) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), rate * dt);
-    if (th) {
-      if (!sun.laid && sun.light < .01 && sun.stone < .01) { layStones(); sun.laid = true; }
+    if (!sun.laid && sun.light < .01 && sun.stone < .01 && ST.turb < .3 && (th || dt < .02)) {   // out of sight, the water quiet and this frame on time: get the next ones ready
+      sun.job ||= layStones(); const t = performance.now(); let end = false;
+      while (!end && performance.now() - t < .7) end = sun.job.next().done;
+      if (end) { sun.job = null; sun.laid = true; }
+    }
+    if (th && sun.laid) { sun.seen = true;
       sun.light = step(sun.light, 1, .45);                                       // about two seconds of light
       if (sun.light > .7) sun.stone = step(sun.stone, 1, .35);                   // then the stones, slowly
     } else {
       const fast = band === 'beta' ? 2.2 : 1;
       sun.stone = step(sun.stone, 0, .8 * fast);                                 // the stones fade first
       if (sun.stone < .05) sun.light = step(sun.light, 0, .6 * fast);            // then the light goes
-      if (sun.light < .01 && sun.stone < .01) sun.laid = false;                  // next time, somewhere else
+      if (sun.seen && sun.light < .01 && sun.stone < .01) sun.laid = sun.seen = false;   // they have been shown: next time, somewhere else
     }
     return [ease(sun.stone), ease(sun.light)];
   }
